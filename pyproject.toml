@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "subnetforge"
+version = "0.1.0"
+description = "Local Bittensor subnet simulator: stress-test incentive mechanisms against gaming, collusion, Sybil and weight-copying — no Docker, no node, no TAO."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = []
+
+[project.scripts]
+subnetforge = "subnetforge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
