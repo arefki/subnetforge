@@ -24,12 +24,16 @@ stake. Liquid alpha (v3-only) is NOT implemented in v1 — see DESIGN.md §4.
 
 Fidelity note (honest): the chain computes in fixed point (I32F32/I64F64)
 and stores weights as u16. This engine uses float64 with explicit u16
-quantisation of weight rows. Claim: economically equivalent within
-tolerance (default 1e-6 relative on incentive), NOT bit-identical.
+quantisation of weight rows: at epoch entry each row passes through
+quantize→dequantize (``Hyperparams.quantize_weights``, default True);
+False reproduces the pure-float path for comparison. Claim: economically
+equivalent within tolerance (default 1e-6 relative on incentive), NOT
+bit-identical.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 U16_MAX = 65535
@@ -67,6 +71,10 @@ class Hyperparams:
     )
     max_neurons: int = 256
     min_allowed_weights: int = 1  # min miners a validator must weight > 0
+    # M1: quantize weight rows to u16 at epoch entry (what the chain sees:
+    # validators submit u16 weights). True = quantize->dequantize each row;
+    # False = pure-float normalisation (comparison / golden-test path).
+    quantize_weights: bool = True
 
     def validate(self) -> None:
         """Mirror the on-chain emission-split checks (cf. SDK emission_weights.py)."""
@@ -97,14 +105,17 @@ def quantize_u16(row: list[float]) -> list[int]:
     """Float weights (sum ~1.0) -> u16, max-upscale like ``vec_max_upscale_to_u16``.
 
     The largest entry maps to U16_MAX; the rest scale proportionally.
-    A zero row stays zero.
+    A zero row stays zero. Rounding is half away from zero and the
+    result is clamped to [0, U16_MAX], matching the canonical
+    saturating cast (``epoch/math.rs``): a u16 is never negative and
+    never above U16_MAX, so negative inputs clamp to 0.
     """
     if not row:
         return []
     m = max(row)
     if m <= 0:
         return [0] * len(row)
-    return [min(U16_MAX, round(v / m * U16_MAX)) for v in row]
+    return [min(U16_MAX, max(0, math.floor(v / m * U16_MAX + 0.5))) for v in row]
 
 
 def dequantize_u16(row: list[int]) -> list[float]:
@@ -191,10 +202,15 @@ def epoch(
     if n_val == 0 or n_min == 0:
         return EpochResult([], [], [], [], [], [], [], [], [], hp.yuma_version)
 
-    # Normalise stakes and weight rows.
+    # Normalise stakes and weight rows. With quantize_weights (default),
+    # each row passes through u16 quantisation first — exactly what the
+    # chain stores — then dequantises back to floats summing to 1.0.
     stake_total = sum(stakes)
     s = [x / stake_total if stake_total > 0 else 0.0 for x in stakes]
-    w = [normalize_row(row) for row in weights]
+    if hp.quantize_weights:
+        w = [dequantize_u16(quantize_u16(row)) for row in weights]
+    else:
+        w = [normalize_row(row) for row in weights]
 
     # 1. Preranks.
     prerank = [sum(s[i] * w[i][j] for i in range(n_val)) for j in range(n_min)]

@@ -14,7 +14,7 @@ that validator. The same five-slot emission split applies on top.
 
 from __future__ import annotations
 
-from .yuma import EpochResult, Hyperparams, normalize_row
+from .yuma import EpochResult, Hyperparams, dequantize_u16, normalize_row, quantize_u16
 
 
 def null_epoch(
@@ -37,7 +37,10 @@ def null_epoch(
 
     stake_total = sum(stakes)
     s = [x / stake_total if stake_total > 0 else 0.0 for x in stakes]
-    w = [normalize_row(row) for row in weights]
+    if hp.quantize_weights:
+        w = [dequantize_u16(quantize_u16(row)) for row in weights]
+    else:
+        w = [normalize_row(row) for row in weights]
 
     # The highest-stake validator decides alone.
     top = max(range(n_val), key=lambda i: s[i])

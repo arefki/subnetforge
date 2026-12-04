@@ -51,9 +51,15 @@ class TestCabalClipping(unittest.TestCase):
     good miner A at 0.9 and the cabal's bad miner B at 0.1; the cabal
     validator (30% stake) weights A at 0.0 and B at 1.0.
 
-    Consensus: Wbar_A = 0.9, Wbar_B = 0.1. Ranks: R_A = 0.63, R_B = 0.10,
-    so I_A = 0.63/0.73, I_B = 0.10/0.73. Trust: T_A = 1.0,
-    T_B = 0.10/0.37.
+    Quantized path (default, ``quantize_weights=True``): the honest row
+    [0.9, 0.1] becomes u16 [65535, 7282] (0.1/0.9*65535 = 7281.67 -> 7282)
+    and dequantizes to [65535/72817, 7282/72817]. Consensus: Wbar_A =
+    65535/72817, Wbar_B = 7282/72817. Ranks: R_A = 0.7*65535/72817,
+    R_B = 7282/72817, total 53156.5/72817; I_A = 45874.5/53156.5,
+    I_B = 7282/53156.5. Trust: T_A = 1.0, T_B = 7282/26942.5.
+    The float path (``quantize_weights=False``) keeps the original
+    derivation (R_A = 0.63, R_B = 0.10, I_A = 0.63/0.73) — see
+    test_float_path_matches_original_derivation.
     """
 
     def setUp(self):
@@ -62,19 +68,32 @@ class TestCabalClipping(unittest.TestCase):
         self.result = epoch(self.weights, self.stakes, None, Hyperparams())
 
     def test_consensus_weights(self):
-        self.assertAlmostEqual(self.result.consensus_weights[0], 0.9)
-        self.assertAlmostEqual(self.result.consensus_weights[1], 0.1)
+        self.assertAlmostEqual(self.result.consensus_weights[0], 65535 / 72817)
+        self.assertAlmostEqual(self.result.consensus_weights[1], 7282 / 72817)
 
     def test_incentive(self):
-        self.assertAlmostEqual(self.result.incentive[0], 0.63 / 0.73)
-        self.assertAlmostEqual(self.result.incentive[1], 0.10 / 0.73)
+        self.assertAlmostEqual(self.result.incentive[0], 45874.5 / 53156.5)
+        self.assertAlmostEqual(self.result.incentive[1], 7282 / 53156.5)
         # The cabal's bad miner captures far less than the 100% it tried.
         self.assertLess(self.result.incentive[1], 0.2)
 
     def test_trust(self):
         self.assertAlmostEqual(self.result.trust[0], 1.0)
-        self.assertAlmostEqual(self.result.trust[1], 0.10 / 0.37)
+        self.assertAlmostEqual(self.result.trust[1], 7282 / 26942.5)
         self.assertLess(self.result.trust[1], 0.5)
+
+    def test_float_path_matches_original_derivation(self):
+        # Same case with quantisation off: the pipeline math in exact
+        # float arithmetic (R_A = 0.63, R_B = 0.10, I_A = 0.63/0.73,
+        # T_B = 0.10/0.37). Locks the pipeline; the quantized values
+        # above lock the chain-faithful path.
+        hp = Hyperparams(quantize_weights=False)
+        r = epoch(self.weights, self.stakes, None, hp)
+        self.assertAlmostEqual(r.consensus_weights[0], 0.9)
+        self.assertAlmostEqual(r.consensus_weights[1], 0.1)
+        self.assertAlmostEqual(r.incentive[0], 0.63 / 0.73)
+        self.assertAlmostEqual(r.incentive[1], 0.10 / 0.73)
+        self.assertAlmostEqual(r.trust[1], 0.10 / 0.37)
 
     def test_cabal_validator_gets_small_dividends(self):
         # Dividends: honest ~0.452 each, cabal ~0.096 (hand-derived).
