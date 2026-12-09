@@ -6,6 +6,8 @@ Stdlib only (argparse). Examples:
     subnetforge run --scenario colluding-cabal --epochs 50 --seed 7
     subnetforge run --scenario sybil-ring --epochs 50 --out report.json --md report.md
     subnetforge run --scenario honest-baseline --epochs 50 --fail-on-anomaly
+    subnetforge run --scenario sybil-ring --param n_sybils=24 --compare
+    subnetforge run --scenario sybil-ring --registration-burn 0.05
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ import argparse
 import sys
 
 from .report import gate, to_json, to_markdown
-from .runner import RunConfig, run
+from .runner import RunConfig, compare, run
 from .scenarios import list_scenarios
 from .yuma import Hyperparams
 
@@ -42,6 +44,17 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--md", help="Write Markdown report to this file.")
     p_run.add_argument("--fail-on-anomaly", action="store_true",
                        help="Exit non-zero when the gate fails (CI use).")
+    p_run.add_argument("--param", action="append", default=[],
+                       metavar="KEY=VALUE",
+                       help="Scenario constructor override, repeatable "
+                       "(e.g. --param n_sybils=24; tuples as "
+                       "--param offline_epochs=10,20).")
+    p_run.add_argument("--compare", action="store_true",
+                       help="Also run the honest baseline on the same seed "
+                       "and print per-metric deltas (attack - baseline).")
+    p_run.add_argument("--registration-burn", type=float, default=0.0,
+                       help="Burn cost per registration in emission units "
+                       "(prices Sybil rings; default 0 = free).")
 
     sub.add_parser("scenarios", help="List all scenarios.")
 
@@ -52,21 +65,66 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _parse_params(items: list[str]) -> dict:
+    """--param KEY=VALUE pairs -> scenario_params. Values: int, float,
+    comma-separated tuple of ints, else string."""
+    params: dict = {}
+    for item in items:
+        if "=" not in item:
+            raise ValueError(f"--param needs KEY=VALUE, got {item!r}")
+        key, raw = item.split("=", 1)
+        if "," in raw:
+            params[key] = tuple(int(p) for p in raw.split(","))
+            continue
+        for caster in (int, float):
+            try:
+                params[key] = caster(raw)
+                break
+            except ValueError:
+                continue
+        else:
+            params[key] = raw
+    return params
+
+
 def _do_run(args: argparse.Namespace) -> int:
     hp = Hyperparams(
         kappa=args.kappa,
         bonds_penalty=args.bonds_penalty,
         bonds_moving_avg=args.bonds_moving_avg,
         yuma_version=args.yuma_version,
+        registration_burn=args.registration_burn,
     )
-    result = run(RunConfig(
+    try:
+        params = _parse_params(args.param)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    config = RunConfig(
         scenario=args.scenario,
         consensus=args.consensus,
         epochs=args.epochs,
         seed=args.seed,
         hyperparams=hp,
-    ))
+        scenario_params=params,
+    )
+    try:
+        result = run(config)
+    except (TypeError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     print(to_markdown(result))
+    if args.compare:
+        c = compare(config)
+        print()
+        print(f"## Compare vs honest baseline (seed {c['seed']}, "
+              f"{c['epochs']} epochs)")
+        print()
+        print("| Metric | Baseline | Attack | Delta |")
+        print("|---|---:|---:|---:|")
+        for k, delta in c["deltas"].items():
+            print(f"| {k} | {c['baseline'][k]:.4g} | "
+                  f"{c['attack'][k]:.4g} | {delta:+.4g} |")
     if args.out:
         with open(args.out, "w") as f:
             f.write(to_json(result))

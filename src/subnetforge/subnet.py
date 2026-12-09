@@ -27,6 +27,7 @@ class Neuron:
     registered_block: int = 0
     quality: float = 0.0  # miners only: true quality (0..1), for honest scoring
     cumulative_emission: float = 0.0
+    registration_burn_paid: float = 0.0  # burn paid to register (M2)
     last_epoch_incentive: float = 0.0
     last_epoch_dividends: float = 0.0
 
@@ -47,6 +48,7 @@ class SubnetState:
         self.epoch: int = 0
         self.owner_emission: float = 0.0
         self.burned_emission: float = 0.0
+        self.total_registration_burn: float = 0.0
         self._next_uid: int = 0
 
     # -- population ---------------------------------------------------------
@@ -68,7 +70,9 @@ class SubnetState:
             is_validator=is_validator,
             registered_block=self.block,
             quality=quality,
+            registration_burn_paid=self.hp.registration_burn,
         )
+        self.total_registration_burn += self.hp.registration_burn
         self._next_uid += 1
         self.neurons.append(neuron)
         return neuron

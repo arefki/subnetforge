@@ -75,6 +75,12 @@ class Hyperparams:
     # validators submit u16 weights). True = quantize->dequantize each row;
     # False = pure-float normalisation (comparison / golden-test path).
     quantize_weights: bool = True
+    # M2: registration burn cost per neuron, in emission units (the chain
+    # burns TAO/alpha to register a hotkey; amount is a parameter read
+    # from the subnet, never hardcoded). 0 = free registration (default,
+    # preserves pre-M2 behaviour). Used to price Sybil rings: burn paid
+    # vs emission captured (DESIGN §5).
+    registration_burn: float = 0.0
 
     def validate(self) -> None:
         """Mirror the on-chain emission-split checks (cf. SDK emission_weights.py)."""
@@ -94,6 +100,8 @@ class Hyperparams:
             raise ValueError("yuma_version must be 2 or 3")
         if not 0.0 < self.kappa <= 1.0:
             raise ValueError("kappa must be within (0, 1]")
+        if self.registration_burn < 0:
+            raise ValueError("registration_burn must be >= 0")
 
 
 # ---------------------------------------------------------------------------

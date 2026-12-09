@@ -164,6 +164,21 @@ def run(config: RunConfig) -> RunResult:
                 )
 
     n = len(metrics) or 1
+    # M2 burn-cost model (DESIGN §5): what the attacker paid to register
+    # its hotkeys vs the emission it captured over the run, in emission
+    # units. Captured = sum over epochs of share x (miner+validator pool).
+    split = config.hyperparams.emission_split
+    pool_per_epoch = (split["miner"] + split["validator"]) * (
+        config.hyperparams.emission_per_epoch
+    )
+    captured_total = sum(m.cabal_emission_share for m in metrics) * pool_per_epoch
+    attacker_uids = scenario.cabal_miners | scenario.cabal_validators
+    attacker_burn = sum(
+        neuron.registration_burn_paid
+        for neuron in state.neurons
+        if neuron.uid in attacker_uids
+    )
+    captured_per_epoch = captured_total / n
     summary = {
         "mean_trust": sum(m.trust_mean for m in metrics) / n,
         "min_trust": min(m.trust_min for m in metrics),
@@ -175,6 +190,14 @@ def run(config: RunConfig) -> RunResult:
         "final_active_miners": metrics[-1].active_miners if metrics else 0,
         "final_active_validators": metrics[-1].active_validators if metrics else 0,
         "anomaly_count": len(anomalies),
+        "attacker_registration_burn": attacker_burn,
+        "attacker_emission_captured": captured_total,
+        "attacker_net": captured_total - attacker_burn,
+        # Epochs of capture needed to repay the burn; None = never
+        # (captures nothing), 0.0 = registration was free.
+        "attacker_breakeven_epochs": (
+            attacker_burn / captured_per_epoch if captured_per_epoch > 0 else None
+        ),
     }
 
     return RunResult(
@@ -192,6 +215,11 @@ def run(config: RunConfig) -> RunResult:
             "bonds_moving_avg": config.hyperparams.bonds_moving_avg,
             "tempo": config.hyperparams.tempo,
             "emission_split": config.hyperparams.emission_split,
+            "registration_burn": config.hyperparams.registration_burn,
+            "scenario_params": {
+                k: list(v) if isinstance(v, tuple) else v
+                for k, v in config.scenario_params.items()
+            },
         },
     )
 
@@ -214,6 +242,7 @@ def compare(attack: RunConfig) -> dict:
         k: atk.summary[k] - base.summary[k]
         for k in base.summary
         if isinstance(base.summary[k], (int, float))
+        and isinstance(atk.summary[k], (int, float))
     }
     return {
         "baseline": base.summary,
