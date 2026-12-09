@@ -82,7 +82,8 @@ in the test comment.
   (`yuma3_enabled`, different bond/dividend math), and **Null Consensus**
   (single top-stake validator, up to 2,500 UIDs).
 - **Scenarios**: `honest-baseline`, `colluding-cabal`, `sybil-ring`,
-  `weight-copier`, `lowballer`, `stake-whale`, `churn-storm`, `partition`.
+  `weight-copier`, `lowballer`, `stake-whale`, `churn-storm`, `partition`
+  — measured results in [docs/scenarios.md](docs/scenarios.md).
 - **Network conditions**: validator downtime, churn/registration/eviction
   (immunity period), tempo/epoch stepping.
 - **Reports**: per-epoch metrics (incentive/trust/consensus distributions,

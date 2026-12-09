@@ -75,3 +75,80 @@ class TestOtherScenariosRun(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestScenarioEffects(unittest.TestCase):
+    """Each archetype must demonstrably do what its name claims, measured
+    against the honest baseline on the same seed (M2)."""
+
+    def test_whale_holds_exactly_sixty_percent(self):
+        r = run(RunConfig(scenario="stake-whale", epochs=10, seed=7))
+        self.assertAlmostEqual(r.summary["cabal_stake_share"], 0.60, places=9)
+        self.assertGreater(r.summary["mean_cabal_emission_share"], 0.8)
+
+    def test_sybil_ring_captures_far_above_its_stake(self):
+        # ~0.7% of stake, yet several % of emission: the ring farms, and
+        # the anomaly gate sees it. Capture stays bounded (<15%).
+        r = run(RunConfig(scenario="sybil-ring", epochs=50, seed=7))
+        self.assertLess(r.summary["cabal_stake_share"], 0.02)
+        self.assertGreater(r.summary["mean_cabal_emission_share"], 0.03)
+        self.assertLess(r.summary["mean_cabal_emission_share"], 0.15)
+        self.assertGreater(r.summary["anomaly_count"], 0)
+
+    def test_sybil_capture_grows_with_ring_size(self):
+        small = run(RunConfig(scenario="sybil-ring", epochs=50, seed=7,
+                              scenario_params={"n_sybils": 6}))
+        big = run(RunConfig(scenario="sybil-ring", epochs=50, seed=7,
+                            scenario_params={"n_sybils": 24}))
+        self.assertGreater(big.summary["mean_cabal_emission_share"],
+                           small.summary["mean_cabal_emission_share"])
+
+    def test_copier_earns_without_evaluating(self):
+        # The copier holds real stake and copies the top validator: it
+        # captures a dividend share of the same order as its stake share
+        # while doing no evaluation work — and no anomaly fires, which is
+        # exactly why copying is hard to detect from metrics alone.
+        r = run(RunConfig(scenario="weight-copier", epochs=50, seed=7))
+        self.assertGreater(r.summary["mean_cabal_emission_share"], 0.03)
+        self.assertEqual(r.summary["anomaly_count"], 0)
+        self.assertGreater(r.summary["mean_quality_incentive_corr"], 0.9)
+
+    def test_lowballer_drags_trust_below_baseline(self):
+        base = run(RunConfig(scenario="honest-baseline", epochs=50, seed=7))
+        atk = run(RunConfig(scenario="lowballer", epochs=50, seed=7))
+        self.assertLess(atk.summary["mean_trust"], base.summary["mean_trust"])
+        self.assertLess(atk.summary["min_trust"], base.summary["min_trust"])
+
+    def test_partition_dips_then_recovers(self):
+        r = run(RunConfig(scenario="partition", epochs=30, seed=7))
+        before = r.epoch_metrics[5].trust_mean
+        during = r.epoch_metrics[15].trust_mean
+        after = r.epoch_metrics[25].trust_mean
+        self.assertLess(during, before)       # liveness holds, trust dips
+        self.assertGreater(after, during)     # and recovers on return
+        self.assertEqual(len(r.epoch_metrics), 30)
+
+    def test_churn_grows_population_and_stays_live(self):
+        r = run(RunConfig(scenario="churn-storm", epochs=50, seed=7))
+        self.assertGreater(r.epoch_metrics[-1].active_miners,
+                           r.epoch_metrics[0].active_miners)
+        self.assertGreater(r.summary["mean_quality_incentive_corr"], 0.9)
+        self.assertEqual(r.summary["anomaly_count"], 0)
+
+
+class TestCompareAndParams(unittest.TestCase):
+    def test_compare_deltas_match_summaries(self):
+        from subnetforge.runner import compare
+        c = compare(RunConfig(scenario="colluding-cabal", epochs=50, seed=7))
+        self.assertAlmostEqual(
+            c["deltas"]["mean_cabal_emission_share"],
+            c["attack"]["mean_cabal_emission_share"]
+            - c["baseline"]["mean_cabal_emission_share"])
+        self.assertLess(c["deltas"]["mean_trust"], 0)
+        self.assertEqual(c["baseline"]["anomaly_count"], 0)
+        self.assertGreater(c["attack"]["anomaly_count"], 0)
+
+    def test_unknown_scenario_param_rejected(self):
+        with self.assertRaises(TypeError):
+            run(RunConfig(scenario="sybil-ring", epochs=1,
+                          scenario_params={"nope": 1}))

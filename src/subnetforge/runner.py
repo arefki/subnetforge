@@ -53,6 +53,9 @@ class RunConfig:
     epochs: int = 50
     seed: int = 0
     hyperparams: Hyperparams = field(default_factory=Hyperparams)
+    # Constructor overrides for the scenario archetype, e.g.
+    # {"n_sybils": 24} or {"n_cabal_validators": 3} — attack-strength sweeps.
+    scenario_params: dict = field(default_factory=dict)
 
 
 def _cabal_emission_share(
@@ -90,7 +93,7 @@ def _cabal_stake_share(state: SubnetState, scenario: Scenario) -> float:
 
 
 def run(config: RunConfig) -> RunResult:
-    scenario = make_scenario(config.scenario)
+    scenario = make_scenario(config.scenario, **config.scenario_params)
     rng = random.Random(config.seed)
     state = SubnetState(hp=config.hyperparams, consensus=config.consensus)
     scenario.setup(state, rng)
@@ -191,3 +194,32 @@ def run(config: RunConfig) -> RunResult:
             "emission_split": config.hyperparams.emission_split,
         },
     )
+
+
+def compare(attack: RunConfig) -> dict:
+    """Run ``attack`` against the honest baseline on the SAME seed/epochs/
+    hyperparams and return both summaries plus per-metric deltas
+    (attack - baseline). The side-by-side a subnet builder actually reads:
+    what did the attack change, holding everything else fixed?"""
+    baseline_cfg = RunConfig(
+        scenario="honest-baseline",
+        consensus=attack.consensus,
+        epochs=attack.epochs,
+        seed=attack.seed,
+        hyperparams=attack.hyperparams,
+    )
+    base = run(baseline_cfg)
+    atk = run(attack)
+    deltas = {
+        k: atk.summary[k] - base.summary[k]
+        for k in base.summary
+        if isinstance(base.summary[k], (int, float))
+    }
+    return {
+        "baseline": base.summary,
+        "attack": atk.summary,
+        "deltas": deltas,
+        "attack_scenario": attack.scenario,
+        "seed": attack.seed,
+        "epochs": attack.epochs,
+    }

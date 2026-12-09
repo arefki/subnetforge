@@ -234,8 +234,9 @@ class StakeWhale(Scenario):
         whale.stake = 0.60 * total
         rest = state.validators[1:]
         rest_total = total - whale.stake
+        rest_sum = sum(x.stake for x in rest)
         for v in rest:
-            v.stake *= rest_total / sum(x.stake for x in rest)
+            v.stake *= rest_total / rest_sum
         self.cabal_validators.add(whale.uid)
         worst = min(state.miners, key=lambda m: m.quality)
         self.cabal_miners.add(worst.uid)
@@ -316,9 +317,13 @@ def list_scenarios() -> list[tuple[str, str]]:
     return [(name, cls().description) for name, cls in SCENARIOS.items()]
 
 
-def make_scenario(name: str) -> Scenario:
+def make_scenario(name: str, **params) -> Scenario:
+    """Instantiate a scenario, optionally overriding its constructor
+    parameters (e.g. ``make_scenario("sybil-ring", n_sybils=24)``) so
+    attack strength can be swept without editing code."""
     try:
-        return SCENARIOS[name]()
+        cls = SCENARIOS[name]
     except KeyError:
         known = ", ".join(sorted(SCENARIOS))
         raise ValueError(f"unknown scenario '{name}'; known: {known}") from None
+    return cls(**params)
