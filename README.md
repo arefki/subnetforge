@@ -32,6 +32,10 @@ pip install -e .                            # stdlib only — no other dependenc
 subnetforge demo --seed 7                  # honest baseline vs colluding cabal
 subnetforge run --scenario colluding-cabal --epochs 50 --seed 7
 subnetforge run --scenario sybil-ring --epochs 50 --out report.json --md report.md
+subnetforge run --scenario sybil-ring --epochs 50 --seed 7 --compare --registration-burn 0.05
+                                            # attack vs honest baseline, Sybil priced in burn
+subnetforge run --scenario colluding-cabal --param n_cabal_validators=3 --compare
+                                            # sweep attack strength without code edits
 subnetforge scenarios                       # list all scenarios
 ```
 
@@ -62,7 +66,7 @@ Stdlib `unittest`, no pytest needed:
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
-# 28 tests, all green (3 Dec 2026)
+# 62 tests, all green (10 Dec 2026)
 ```
 
 Golden tests hand-derive expected numbers from the documented pipeline
@@ -127,3 +131,5 @@ tests/          unittest, stdlib only — `python3 -m unittest discover -s tests
   `docs/research.md`
 - Design (architecture, epoch engine, scenarios, validation, roadmap):
   `docs/design.md`
+- Scenarios (measured results, multi-seed, burn economics):
+  `docs/scenarios.md`
