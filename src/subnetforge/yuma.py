@@ -18,9 +18,9 @@ Pipeline per epoch (see RESEARCH.md §1.1 for the full derivation):
 7. Dividends ``D_i = sum_j B_ij * I_j``.
 
 Yuma v2 (classic) vs v3 (``yuma3_enabled``) differ only in steps 6-7:
-v2 column-normalises instant bonds; v3 reads bonds as fixed proportions
-(no column normalisation) and scales dividends by each validator's active
-stake. Liquid alpha (v3-only) is NOT implemented in v1 — see DESIGN.md §4.
+v2 column-normalises prior bonds, delta and EMA, then column
+max-upscales for storage; v3 runs the EMA toward penalised weights and
+scales column-normalised-bond dividends by active stake. Liquid alpha (v3-only) is NOT implemented in v1 — see DESIGN.md §4.
 
 Fidelity note (honest): the chain computes in fixed point (I32F32/I64F64)
 and stores weights as u16. This engine uses float64 with explicit u16
@@ -269,31 +269,43 @@ def epoch(
     ]
     prev = bonds_prev if bonds_prev is not None else [[0.0] * n_min for _ in range(n_val)]
 
-    if hp.yuma_version == 2:
-        # Classic: instant bonds column-normalised, flat EMA, dividends = B^T I.
-        instant = [[0.0] * n_min for _ in range(n_val)]
+    def col_normalize(m):
+        out = [[0.0] * n_min for _ in range(n_val)]
         for j in range(n_min):
-            col = sum(s[i] * penalised[i][j] for i in range(n_val))
+            total = sum(m[i][j] for i in range(n_val))
             for i in range(n_val):
-                instant[i][j] = (s[i] * penalised[i][j] / col) if col > 0 else 0.0
-        bonds = [
-            [alpha * instant[i][j] + (1.0 - alpha) * prev[i][j] for j in range(n_min)]
+                out[i][j] = m[i][j] / total if total > 0 else 0.0
+        return out
+
+    if hp.yuma_version == 2:
+        # Chain (run_epoch.rs): prior bonds and the stake-weighted delta are
+        # each column-normalised, EMA is column-normalised again for
+        # dividends, then column max-upscaled for storage.
+        instant = col_normalize(
+            [[s[i] * penalised[i][j] for j in range(n_min)] for i in range(n_val)]
+        )
+        prior = col_normalize(prev)
+        ema = col_normalize([
+            [alpha * instant[i][j] + (1.0 - alpha) * prior[i][j] for j in range(n_min)]
             for i in range(n_val)
-        ]
-        dividends = [sum(bonds[i][j] * incentive[j] for j in range(n_min)) for i in range(n_val)]
+        ])
+        dividends = [sum(ema[i][j] * incentive[j] for j in range(n_min)) for i in range(n_val)]
+        bonds = [[0.0] * n_min for _ in range(n_val)]
+        for j in range(n_min):
+            peak = max((ema[i][j] for i in range(n_val)), default=0.0)
+            for i in range(n_val):
+                bonds[i][j] = ema[i][j] / peak if peak > 0 else 0.0
     else:
-        # Yuma3: bonds as fixed proportions (no column normalisation); EMA
-        # through the same update; dividends = active-stake-scaled row-sum
-        # of row-normalised EMA bonds times incentive, then renormalised.
-        # (Liquid alpha is a documented v1 exclusion — see DESIGN.md §4.)
-        instant = [[s[i] * penalised[i][j] for j in range(n_min)] for i in range(n_val)]
+        # Yuma3 chain: EMA directly toward weights_for_bonds (NOT
+        # stake-scaled); dividends use column-normalised EMA bonds times
+        # incentive, scaled by active stake. Liquid alpha excluded.
         bonds = [
-            [alpha * instant[i][j] + (1.0 - alpha) * prev[i][j] for j in range(n_min)]
+            [alpha * penalised[i][j] + (1.0 - alpha) * prev[i][j] for j in range(n_min)]
             for i in range(n_val)
         ]
-        row_normed = [normalize_row(row) for row in bonds]
+        normed = col_normalize(bonds)
         dividends = [
-            s[i] * sum(row_normed[i][j] * incentive[j] for j in range(n_min))
+            s[i] * sum(normed[i][j] * incentive[j] for j in range(n_min))
             for i in range(n_val)
         ]
 

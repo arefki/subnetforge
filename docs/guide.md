@@ -204,6 +204,6 @@ no PyPI release yet.
 - Yuma v3 does not model liquid alpha.
 - Registration burn is flat. It does not model eviction risk or immunity
   period interaction in the burn calculation.
-- Live validation covers five pinned public testnet epochs. Miner incentive
-  matched within 1 u16 per UID, but bond state differed materially in four
-  epochs; see `docs/live-validation.md` before relying on payout fidelity.
+- Live validation covers five pinned public testnet epochs:
+  mechanism-0 incentive, consensus and bonds matched within 1 u16; see
+  `docs/live-validation.md` for limits before relying on payout fidelity.

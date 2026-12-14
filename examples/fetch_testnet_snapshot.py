@@ -36,5 +36,14 @@ for net,last in CASES:
     rec["bonds_penalty_raw"]=snap.query(M.BondsPenalty,[net])
     rec["miner_burned_bits"]=snap.query(M.MinerBurned,[net])["bits"]
     rec["recycle_or_burn"]=snap.query(M.RecycleOrBurn,[net])
+    owner=snap.query(M.SubnetOwnerHotkey,[net])  # compared locally, never stored
+    rec["owner_uid"]=next((k for k,v in snap.query_map(M.Keys,[net]) if v==owner),None)
+    rec["block_at_registration"]=[snap.query(M.BlockAtRegistration,[net,u]) for u in range(len(rec["before"]["neurons"]))]
+    rec["last_yuma_step_block"]=snap.query(M.LastYumaStepBlock,[net])
+    rec["stake_threshold_raw"]=snap.query(M.StakeThreshold,[])
+    after=s.at(last)
+    rec["mechanism_count"]=after.query(M.MechanismCountCurrent,[net])
+    rec["mechanism_emission_split_u16"]=after.query(M.MechanismEmissionSplit,[net])
+    rec["after"]["consensus_mechanism_u16"]=after.query(M.ConsensusByMechanism,[net])
     out["subnets"].append(rec)
 json.dump(out,open(sys.argv[1] if len(sys.argv)>1 else "testnet-snapshot.json","w"),indent=2)

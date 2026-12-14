@@ -116,9 +116,10 @@ option, scenario parameter, exit code, report field, and the Python API.
 - The chain computes in fixed point (I32F32/I64F64) and stores weights as
   `u16`. This engine uses float64 with **explicit u16 quantisation** of
   weight rows. It is NOT bit-identical to the chain. In a pinned replay of
-  five public testnet epochs, miner incentive matched within 1 u16 per UID,
-  including disagreeing validator rows; bond state did not match in four
-  epochs, so full epoch or payout fidelity is not claimed. See
+  five public testnet epochs, mechanism-0 incentive, consensus and stored
+  bonds matched within 1 u16, including disagreeing validator rows;
+  dividends/trust also matched on the four single-mechanism epochs. Final
+  payout fidelity is not claimed. See
   [`docs/live-validation.md`](docs/live-validation.md).
 - Emission per epoch is a **parameter**, not a hardcoded chain value.
   The live replay compares normalized Yuma outputs; it does not validate

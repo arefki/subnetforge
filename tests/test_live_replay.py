@@ -14,6 +14,15 @@ class TestLiveReplay(unittest.TestCase):
         self.assertEqual([r["netuid"] for r in rows], [597, 259, 611, 692, 504])
         self.assertTrue(all(r["incentive"]["max_abs_u16"] <= 1.01 for r in rows))
         self.assertEqual(sum(r["nonzero_incentive"] for r in rows), 221)
+        # Mechanism-0 consensus and bond state also reproduce within 1 u16.
+        self.assertTrue(all(r["consensus"]["max_abs_u16"] <= 1.01 for r in rows))
+        self.assertTrue(all(r["bonds_max_abs_u16"] <= 1.01 for r in rows))
+        # Legacy dividends/trust are mechanism-combined; only the four
+        # single-mechanism epochs are directly comparable.
+        single = [r for r in rows if r["mechanism_count"] == 1]
+        self.assertEqual(len(single), 4)
+        self.assertTrue(all(r["dividends"]["max_abs_u16"] <= 1.01 for r in single))
+        self.assertTrue(all(r["validator_trust"]["max_abs_u16"] <= 1.01 for r in single))
 
     def test_snapshot_really_contains_disagreeing_rows(self):
         data = json.loads(SNAPSHOT.read_text())

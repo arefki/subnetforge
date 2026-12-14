@@ -84,7 +84,7 @@ Input per epoch: weight matrix `W` (validator × miner, normalised u16), stake `
 
 ### Yuma v3 (flag `yuma3_enabled`)
 
-The differences are only in steps 6–7: bonds are read as fixed proportions (no column normalisation), EMA goes through the `compute_bonds` path (this is where liquid alpha can apply — v1 implements the Yuma3 path **without** liquid alpha, with liquid alpha as a documented extension), dividends = row-sum of normalised EMA bonds × incentive, scaled by each validator's active stake, then renormalised. The engine picks the path via the `yuma_version` flag (2/3) in the config.
+The differences are only in steps 6–7: bonds are read as fixed proportions (no column normalisation), EMA goes through the `compute_bonds` path (this is where liquid alpha can apply — v1 implements the Yuma3 path **without** liquid alpha, with liquid alpha as a documented extension), EMA toward penalised weights (not stake-scaled), dividends = row-sum of column-normalised EMA bonds × incentive, scaled by each validator's active stake, then renormalised. The engine picks the path via the `yuma_version` flag (2/3) in the config.
 
 ### Null Consensus
 
@@ -115,7 +115,7 @@ Each built-in scenario is a Python archetype driven by `RunConfig` (scenario, ep
 
 1. **Golden tests from the documentation**: the symmetric case (all validators agree → incentive proportional to quality; trust = 1); the minority-cabal case (high self-weight clipped to consensus; cabal emission share ≤ the share the majority supports); Yuma3 vs v2 on the same minimal example (dividends differ when validators disagree — per the hyperparameter docs); the Null case (one top-stake validator decides everything).
 2. **Determinism**: the same seed → byte-identical (JSON) across two runs.
-3. **Live validation (read-only, pinned sample)**: five public testnet epochs were replayed from pre-epoch rows, stake, bonds, and hyperparameters. Miner incentive matched within 1 u16 per UID; bond-state and other discrepancies are reported in `docs/live-validation.md`, not hidden. This does not establish mainnet, liquid-alpha, Null, multi-mechanism, or final-payout fidelity.
+3. **Live validation (read-only, pinned sample)**: five public testnet epochs were replayed from pre-epoch rows, stake, bonds, and hyperparameters. Mechanism-0 incentive, consensus and bonds matched within 1 u16; limits are reported in `docs/live-validation.md`, not hidden. This does not establish mainnet, liquid-alpha, Null, multi-mechanism, or final-payout fidelity.
 4. **CI gate**: unit tests (`unittest`) + demo/gate smoke tests; `subnetforge run --fail-on-anomaly`.
 
 ## 7. Roadmap (phases, no dates)

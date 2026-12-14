@@ -102,24 +102,19 @@ class TestCabalClipping(unittest.TestCase):
 
 
 class TestBondsEma(unittest.TestCase):
-    def test_bonds_converge_toward_instant_bond(self):
+    def test_bonds_chain_storage_semantics(self):
+        # Runtime Yuma2 column-normalises prior bonds, delta and EMA, then
+        # column max-upscales for storage: a symmetric column stores 1.0
+        # for every validator, not the raw EMA magnitude.
         weights = [[0.5, 0.3, 0.2]] * 3
-        stakes = [1.0, 1.0, 1.0]
-        hp = Hyperparams()
-        r1 = epoch(weights, stakes, None, hp)
-        r2 = epoch(weights, stakes, r1.bonds, hp)
-        # Instant bond for this symmetric case: the column sum is
-        # 1.0*0.5 + 1.0*0.5 + 1.0*0.5 = 1.5, so each validator's instant
-        # bond to miner A is 0.5/1.5 = 1/3 (column-normalised, NOT the
-        # weight row [0.5, 0.3, 0.2]). EMA with alpha=0.1 moves 10% of
-        # the way per epoch from zero.
-        for i in range(3):
-            d1 = sum((a - b) ** 2 for a, b in zip(r1.bonds[i], [1 / 3] * 3))
-            d2 = sum((a - b) ** 2 for a, b in zip(r2.bonds[i], [1 / 3] * 3))
-            self.assertLess(d2, d1)
-            self.assertAlmostEqual(r1.bonds[i][0], 1 / 30, places=9)
-            self.assertAlmostEqual(r2.bonds[i][0], 0.19 / 3, places=9)
-
+        r = epoch(weights, [1.0] * 3, None, Hyperparams())
+        for row in r.bonds:
+            self.assertEqual([round(v, 9) for v in row], [1.0, 1.0, 1.0])
+        # Yuma3 EMA is toward weights_for_bonds itself, not stake-scaled.
+        r3 = epoch([[1.0, 0.0], [1.0, 0.0]], [0.9, 0.1], None,
+                   Hyperparams(yuma_version=3, quantize_weights=False))
+        self.assertAlmostEqual(r3.bonds[0][0], 0.1)
+        self.assertAlmostEqual(r3.bonds[1][0], 0.1)
 
 class TestYumaVersions(unittest.TestCase):
     def test_v3_dividends_differ_from_v2_under_disagreement(self):
