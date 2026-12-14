@@ -11,13 +11,13 @@ One command, zero infrastructure, a measurable answer: run an incentive mechanis
 | Choice | Reason |
 |---|---|
 | **Python 3.10+**, core **stdlib only** (no numpy in core) | Bittensor's ecosystem is Python (its SDK is Python); subnet developers already use Python; zero installs = a 30-second demo; full determinism without heavy dependencies. `numpy` is only optional later, for vectorisation (not v1). |
-| **Float64 + explicit u16 quantisation** | Rust uses I32F32/I64F64 fixed-point; Python float64 is enough for economic equivalence within tolerance. Weights are stored as `u16` like on-chain (per-row normalisation → sums to 1.0), so quantisation behaviour is replicated. The v1 claim is "economically equivalent within tolerance", NOT bit-identical (see §4). |
+| **Float64 + explicit u16 quantisation** | Rust uses I32F32/I64F64 fixed-point; the pinned testnet replay measured miner incentive within 1 u16 per UID, while also exposing material bond-state differences. Weights are stored as `u16` like on-chain (per-row normalisation → sums to 1.0), so quantisation behaviour is replicated. The claim is incentive-validated on that pinned sample, NOT bit-identical or payout-faithful (see `docs/live-validation.md`). |
 | **Seeded RNG everywhere** | Every run is reproducible from (config + seed). Without this, stress-test results cannot be argued about or CI-gated. |
 | **`src/` layout** | Modern Python standard (`pyproject.toml`, `src/subnetforge/`); easy to publish to PyPI later; tests separate in `tests/`. |
-| **CLI `subnetforge` (argparse, stdlib)** | No external CLI framework; `run`, `scenarios`, `demo` (`live` is a planned later phase). |
+| **CLI `subnetforge` (argparse, stdlib)** | No external CLI framework; `run`, `scenarios`, `demo` (live replay is a Python module, not a CLI command). |
 | **JSON + Markdown reports** | JSON for the CI gate (non-zero exit on anomaly), Markdown for humans + demos. |
 | **MIT licence** | The repository is open-source. MIT maximises adoption. |
-| **No Bittensor dependency in core** | Core never imports `bittensor` — it runs without the SDK, without a node, without a network. The `live/` module (validation phase) uses SDK v11 optionally and read-only. This also keeps unit tests fast and deterministic. |
+| **No Bittensor dependency in core** | Core never imports `bittensor` — it runs without the SDK, without a node, without a network. `live_replay.py` is offline and stdlib-only; only the optional fetch example uses SDK v11, read-only. This also keeps unit tests fast and deterministic. |
 
 What is NOT used (and why): Rust (more bit-faithful, but slower builds + harder for Python subnet developers to extend); Docker/localnet in core (heavy — precisely the problem this tool solves); numpy in v1 (an install dependency; pure float64 is fast enough for 256 neurons × hundreds of epochs).
 
@@ -47,10 +47,7 @@ subnetforge/
 │   │                         #   bonds concentration, churn, liveness
 │   ├── report.py             # JSON + Markdown reports, anomaly flags, pass/fail gate
 │   ├── cli.py                # `subnetforge run|scenarios|demo`
-│   └── live/                 # PLANNED (live-validation phase): read-only calibration
-│       ├── __init__.py
-│       ├── testnet.py        # pull hyperparameters + metagraph snapshot (SDK v11, read-only)
-│       └── replay.py         # replay a live snapshot through the engine; compare emission
+│   └── live_replay.py        # offline replay of a pinned public-chain snapshot
 └── tests/
     ├── test_yuma.py          # golden tests: honest symmetry, minority-cabal clip, trust, bonds EMA
     ├── test_null.py          # Null: only the top-stake validator decides weights
@@ -59,7 +56,8 @@ subnetforge/
     ├── test_u16.py           # weight quantisation edges
     ├── test_cli_burn.py      # CLI parameters, comparison, burn model
     ├── test_m3_reports_cli.py # saved comparisons and clean input errors
-    └── test_examples.py      # documented Python examples
+    ├── test_examples.py      # documented Python examples
+    └── test_live_replay.py   # pinned testnet incentive regression
 ```
 
 ### Contracts between modules
@@ -117,7 +115,7 @@ Each built-in scenario is a Python archetype driven by `RunConfig` (scenario, ep
 
 1. **Golden tests from the documentation**: the symmetric case (all validators agree → incentive proportional to quality; trust = 1); the minority-cabal case (high self-weight clipped to consensus; cabal emission share ≤ the share the majority supports); Yuma3 vs v2 on the same minimal example (dividends differ when validators disagree — per the hyperparameter docs); the Null case (one top-stake validator decides everything).
 2. **Determinism**: the same seed → byte-identical (JSON) across two runs.
-3. **Live-validation phase (read-only)**: pull hyperparameters + a real testnet subnet's metagraph snapshot → replay through the engine → compare simulated vs recorded actual emission. Differences are reported honestly in the README (not hidden). If a localnet is available, run the same epoch on the localnet and compare.
+3. **Live validation (read-only, pinned sample)**: five public testnet epochs were replayed from pre-epoch rows, stake, bonds, and hyperparameters. Miner incentive matched within 1 u16 per UID; bond-state and other discrepancies are reported in `docs/live-validation.md`, not hidden. This does not establish mainnet, liquid-alpha, Null, multi-mechanism, or final-payout fidelity.
 4. **CI gate**: unit tests (`unittest`) + demo/gate smoke tests; `subnetforge run --fail-on-anomaly`.
 
 ## 7. Roadmap (phases, no dates)
@@ -128,7 +126,7 @@ Each built-in scenario is a Python archetype driven by `RunConfig` (scenario, ep
 | **2 — Scenarios** | Adversarial scenarios | `scenarios.py` (8 scenarios) + `runner.py` + `metrics.py` |
 | **3 — Reports + CLI** | Reports and CLI | `report.py` (JSON/Markdown + gate) + complete `cli.py`; first internal demo (cabal caught) |
 | **4 — Docs + examples** | Documentation and examples | Complete README, example subnet (config + results), polish; public GitHub repo |
-| **5 — Live validation (read-only)** | Calibration against the chain | `live/` module, testnet snapshot replay, discrepancies reported; fidelity fixes if needed |
+| **5 — Live validation (read-only)** | Calibration against the chain | `live_replay.py`, pinned testnet snapshot, discrepancies reported; bond semantics remain the next fidelity target |
 | **6 — Demo + pitch** | Demo and pitch | Screen-only walkthrough video + pitch deck/summary (go-to-market) |
 | **7 — Submit** | Submission | Submit well ahead of the deadline, with buffer days |
 

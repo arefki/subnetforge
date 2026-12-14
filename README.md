@@ -115,12 +115,14 @@ option, scenario parameter, exit code, report field, and the Python API.
 
 - The chain computes in fixed point (I32F32/I64F64) and stores weights as
   `u16`. This engine uses float64 with **explicit u16 quantisation** of
-  weight rows. Claim: **economically equivalent within tolerance**
-  (default 1e-6 relative on incentive) — NOT bit-identical. Golden tests
-  lock the documented behaviour; live validation against testnet/localnet
-  replays is described in `docs/research.md` §3.
-- Emission per epoch is a **parameter**, not a hardcoded chain value
-  (chain emission schedule is read from the chain at validation time).
+  weight rows. It is NOT bit-identical to the chain. In a pinned replay of
+  five public testnet epochs, miner incentive matched within 1 u16 per UID,
+  including disagreeing validator rows; bond state did not match in four
+  epochs, so full epoch or payout fidelity is not claimed. See
+  [`docs/live-validation.md`](docs/live-validation.md).
+- Emission per epoch is a **parameter**, not a hardcoded chain value.
+  The live replay compares normalized Yuma outputs; it does not validate
+  the chain emission schedule or final token payouts.
 - Yuma v3 is implemented per the documented branch (no liquid alpha in v1;
   liquid alpha is a documented extension).
 - A neuron is miner *or* validator in v1 (dual-role hotkeys are a
@@ -138,6 +140,8 @@ src/subnetforge/
   metrics.py    Gini, shares, concentration
   report.py     JSON + Markdown reports, pass/fail gate
   cli.py        `subnetforge run|scenarios|demo`
+  live_replay.py  offline replay of a pinned public-chain snapshot
+validation/     public testnet snapshot (no hotkeys or coldkeys)
 examples/       runnable Python examples + a GitHub Actions job
 tests/          unittest, stdlib only — `python3 -m unittest discover -s tests`
 ```
@@ -149,3 +153,4 @@ tests/          unittest, stdlib only — `python3 -m unittest discover -s tests
 - [Scenarios](docs/scenarios.md): measured results, multi-seed, burn economics
 - [Research](docs/research.md): what exists, why the gap is real, limitations
 - [Design](docs/design.md): architecture, epoch engine, validation, roadmap
+- [Live validation](docs/live-validation.md): pinned testnet replay, measured errors, limits
