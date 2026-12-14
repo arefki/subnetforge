@@ -32,7 +32,7 @@ is Yuma2. Consensus also stayed within 1 u16 except netuid 611.
 ## What it does not prove
 
 - **Bonds are not chain-faithful yet.** Four epochs have material bond-state
-  differences, up to 6419.12 u16 (9.79 percentage points). Dividends were
+  differences, up to 6553.500 u16 (10.00 percentage points). Dividends were
   closer, but still differed by up to 144.989 u16 (0.221 percentage points).
   We therefore do not claim full epoch or payout fidelity.
 - Netuid 611 chain `Consensus` assigns 6552 u16 to UID 5 although no
