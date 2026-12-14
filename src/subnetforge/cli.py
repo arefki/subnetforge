@@ -13,6 +13,7 @@ Stdlib only (argparse). Examples:
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 
 from .report import gate, to_json, to_markdown
@@ -55,6 +56,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--registration-burn", type=float, default=0.0,
                        help="Burn cost per registration in emission units "
                        "(prices Sybil rings; default 0 = free).")
+    p_run.add_argument("--max-cabal-capture-ratio", type=float, default=1.5,
+                       help="CI gate: maximum emission/stake capture ratio.")
+    p_run.add_argument("--min-trust", type=float, default=0.5,
+                       help="CI gate: minimum worst-epoch trust, within [0, 1].")
+    p_run.add_argument("--min-quality-corr", type=float, default=0.5,
+                       help="CI gate: minimum quality/incentive correlation, "
+                       "within [-1, 1].")
 
     sub.add_parser("scenarios", help="List all scenarios.")
 
@@ -73,6 +81,10 @@ def _parse_params(items: list[str]) -> dict:
         if "=" not in item:
             raise ValueError(f"--param needs KEY=VALUE, got {item!r}")
         key, raw = item.split("=", 1)
+        if not key:
+            raise ValueError(f"--param needs a non-empty key, got {item!r}")
+        if key in params:
+            raise ValueError(f"--param {key!r} was given more than once")
         if "," in raw:
             params[key] = tuple(int(p) for p in raw.split(","))
             continue
@@ -84,6 +96,8 @@ def _parse_params(items: list[str]) -> dict:
                 continue
         else:
             params[key] = raw
+        if isinstance(params[key], float) and not math.isfinite(params[key]):
+            raise ValueError(f"--param {key!r} must be finite")
     return params
 
 
@@ -113,28 +127,32 @@ def _do_run(args: argparse.Namespace) -> int:
     except (TypeError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    print(to_markdown(result))
-    if args.compare:
-        c = compare(config)
-        print()
-        print(f"## Compare vs honest baseline (seed {c['seed']}, "
-              f"{c['epochs']} epochs)")
-        print()
-        print("| Metric | Baseline | Attack | Delta |")
-        print("|---|---:|---:|---:|")
-        for k, delta in c["deltas"].items():
-            print(f"| {k} | {c['baseline'][k]:.4g} | "
-                  f"{c['attack'][k]:.4g} | {delta:+.4g} |")
-    if args.out:
-        with open(args.out, "w") as f:
-            f.write(to_json(result))
-        print(f"JSON report written to {args.out}")
-    if args.md:
-        with open(args.md, "w") as f:
-            f.write(to_markdown(result))
-        print(f"Markdown report written to {args.md}")
+    comparison = compare(config, attack_result=result) if args.compare else None
+    markdown = to_markdown(result, comparison=comparison)
+    print(markdown)
+    try:
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as f:
+                f.write(to_json(result, comparison=comparison))
+            print(f"JSON report written to {args.out}")
+        if args.md:
+            with open(args.md, "w", encoding="utf-8") as f:
+                f.write(markdown)
+            print(f"Markdown report written to {args.md}")
+    except (OSError, ValueError) as e:
+        print(f"error: could not write report: {e}", file=sys.stderr)
+        return 2
     if args.fail_on_anomaly:
-        passed, violations = gate(result)
+        try:
+            passed, violations = gate(
+                result,
+                max_cabal_capture_ratio=args.max_cabal_capture_ratio,
+                min_trust=args.min_trust,
+                min_quality_corr=args.min_quality_corr,
+            )
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
         if not passed:
             print("GATE FAILED:")
             for v in violations:
@@ -145,8 +163,12 @@ def _do_run(args: argparse.Namespace) -> int:
 
 
 def _do_demo(args: argparse.Namespace) -> int:
-    base = run(RunConfig(scenario="honest-baseline", epochs=args.epochs, seed=args.seed))
-    attack = run(RunConfig(scenario="colluding-cabal", epochs=args.epochs, seed=args.seed))
+    try:
+        base = run(RunConfig(scenario="honest-baseline", epochs=args.epochs, seed=args.seed))
+        attack = run(RunConfig(scenario="colluding-cabal", epochs=args.epochs, seed=args.seed))
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
     bs, as_ = base.summary, attack.summary
     print("# SubnetForge demo — honest baseline vs colluding cabal")
     print()

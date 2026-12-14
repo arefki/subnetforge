@@ -93,6 +93,8 @@ def _cabal_stake_share(state: SubnetState, scenario: Scenario) -> float:
 
 
 def run(config: RunConfig) -> RunResult:
+    if isinstance(config.epochs, bool) or not isinstance(config.epochs, int) or config.epochs <= 0:
+        raise ValueError("epochs must be a positive integer")
     scenario = make_scenario(config.scenario, **config.scenario_params)
     rng = random.Random(config.seed)
     state = SubnetState(hp=config.hyperparams, consensus=config.consensus)
@@ -224,7 +226,7 @@ def run(config: RunConfig) -> RunResult:
     )
 
 
-def compare(attack: RunConfig) -> dict:
+def compare(attack: RunConfig, attack_result: RunResult | None = None) -> dict:
     """Run ``attack`` against the honest baseline on the SAME seed/epochs/
     hyperparams and return both summaries plus per-metric deltas
     (attack - baseline). The side-by-side a subnet builder actually reads:
@@ -237,7 +239,7 @@ def compare(attack: RunConfig) -> dict:
         hyperparams=attack.hyperparams,
     )
     base = run(baseline_cfg)
-    atk = run(attack)
+    atk = attack_result if attack_result is not None else run(attack)
     deltas = {
         k: atk.summary[k] - base.summary[k]
         for k in base.summary

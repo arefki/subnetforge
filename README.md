@@ -66,7 +66,7 @@ Stdlib `unittest`, no pytest needed:
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
-# 62 tests, all green (10 Dec 2026)
+# 70 tests, all green (14 Dec 2026)
 ```
 
 Golden tests hand-derive expected numbers from the documented pipeline
@@ -92,7 +92,10 @@ in the test comment.
   (immunity period), tempo/epoch stepping.
 - **Reports**: per-epoch metrics (incentive/trust/consensus distributions,
   Gini, cabal emission share, bond concentration), anomaly flags, and a
-  pass/fail gate for CI (`--fail-on-anomaly`).
+  pass/fail gate for CI (`--fail-on-anomaly`, with CLI-tunable capture,
+  trust, and quality-correlation thresholds). `--compare` is included in
+  saved JSON and Markdown reports, alongside scenario parameters and
+  attacker burn/capture/net/breakeven economics.
 
 ## Fidelity — stated honestly
 

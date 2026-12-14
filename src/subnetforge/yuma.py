@@ -102,6 +102,23 @@ class Hyperparams:
             raise ValueError("kappa must be within (0, 1]")
         if self.registration_burn < 0:
             raise ValueError("registration_burn must be >= 0")
+        numeric = {
+            "kappa": self.kappa,
+            "bonds_penalty": self.bonds_penalty,
+            "bonds_moving_avg": self.bonds_moving_avg,
+            "emission_per_epoch": self.emission_per_epoch,
+            "registration_burn": self.registration_burn,
+            **{f"emission_split[{k}]": v for k, v in s.items()},
+        }
+        for name, value in numeric.items():
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite")
+        if not 0.0 <= self.bonds_penalty <= 1.0:
+            raise ValueError("bonds_penalty must be within [0, 1]")
+        if not 0.0 <= self.bonds_moving_avg <= 1.0:
+            raise ValueError("bonds_moving_avg must be within [0, 1]")
+        if self.emission_per_epoch < 0:
+            raise ValueError("emission_per_epoch must be >= 0")
 
 
 # ---------------------------------------------------------------------------
