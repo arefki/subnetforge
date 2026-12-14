@@ -55,7 +55,11 @@ subnetforge/
     ├── test_yuma.py          # golden tests: honest symmetry, minority-cabal clip, trust, bonds EMA
     ├── test_null.py          # Null: only the top-stake validator decides weights
     ├── test_scenarios.py     # scenarios run end-to-end, deterministic (same seed → same result)
-    └── test_report.py        # reports + pass/fail gate
+    ├── test_report.py        # reports + pass/fail gate
+    ├── test_u16.py           # weight quantisation edges
+    ├── test_cli_burn.py      # CLI parameters, comparison, burn model
+    ├── test_m3_reports_cli.py # saved comparisons and clean input errors
+    └── test_examples.py      # documented Python examples
 ```
 
 ### Contracts between modules
@@ -107,7 +111,7 @@ A single validator (highest stake weight) sets all weights; no consensus clippin
 | `churn-storm` | Mass registration/eviction + immunity period. | Metagraph stability; whether good newcomers get emission in time. |
 | `partition` | A subset of validators offline for several epochs (latency/partition). | Liveness: epochs keep running; impact on consensus when validators return. |
 
-Each scenario is a Python archetype driven by `RunConfig` (scenario, epochs, seed, hyperparameters); users can write their own scenarios. The `demo` command compares the honest baseline and the colluding cabal side by side; `run` supports `--epochs N --seed S` for any single scenario.
+Each built-in scenario is a Python archetype driven by `RunConfig` (scenario, epochs, seed, hyperparameters). A public registration function for user-written scenarios is future work; this version accepts the eight registered names. The `demo` command compares the honest baseline and the colluding cabal side by side; `run` supports `--epochs N --seed S` for any single scenario.
 
 ## 6. Validation & golden tests
 

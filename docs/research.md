@@ -1,6 +1,6 @@
 # SubnetForge — Research
 
-Why a local Bittensor subnet simulator is needed, what tooling already exists, and where the gap is. Every claim below was verified against a live source; URLs and commit hashes are recorded. Anything not yet verified from a primary source is marked as such.
+Why a local Bittensor subnet simulator is needed, what tooling already exists, and where the gap is. This is the 3 Dec 2026 research snapshot: claims were checked against the live sources and commit hashes recorded below, and anything not verified from a primary source is marked as such. Tooling status can change after that date.
 
 ## 1. Bittensor architecture (brief — enough to build a simulator)
 

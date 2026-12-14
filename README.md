@@ -66,7 +66,7 @@ Stdlib `unittest`, no pytest needed:
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
-# 71 tests, all green (15 Dec 2026)
+# 74 tests, all green (15 Dec 2026)
 ```
 
 Golden tests hand-derive expected numbers from the documented pipeline
@@ -76,6 +76,20 @@ wrong expectation in the test itself (instant bonds are column-normalised,
 so a symmetric case gives ⅓ per validator, not the weight row) — the
 engine was right; the test was fixed and the correction is documented
 in the test comment.
+
+## Worked examples
+
+Three scripts run from a fresh clone after `pip install -e .`:
+
+```bash
+python3 examples/example_subnet.py       # one synthetic config, four cases
+python3 examples/sweep_attack_strength.py # cabal size, then kappa
+python3 examples/ci_gate.py              # honest control passes, cabal fails
+```
+
+[docs/examples.md](docs/examples.md) shows the reproduced output and what
+each table can support. [docs/guide.md](docs/guide.md) covers every CLI
+option, scenario parameter, exit code, report field, and the Python API.
 
 ## What it simulates
 
@@ -124,15 +138,14 @@ src/subnetforge/
   metrics.py    Gini, shares, concentration
   report.py     JSON + Markdown reports, pass/fail gate
   cli.py        `subnetforge run|scenarios|demo`
-  live/         (phase 3) read-only testnet/localnet calibration + replay
+examples/       runnable Python examples + a GitHub Actions job
 tests/          unittest, stdlib only — `python3 -m unittest discover -s tests`
 ```
 
 ## Docs
 
-- Research (what exists, why the gap is real, known limitations):
-  `docs/research.md`
-- Design (architecture, epoch engine, scenarios, validation, roadmap):
-  `docs/design.md`
-- Scenarios (measured results, multi-seed, burn economics):
-  `docs/scenarios.md`
+- [User guide](docs/guide.md): CLI, Python API, reports, CI, limits
+- [Worked examples](docs/examples.md): scripts with reproduced output
+- [Scenarios](docs/scenarios.md): measured results, multi-seed, burn economics
+- [Research](docs/research.md): what exists, why the gap is real, limitations
+- [Design](docs/design.md): architecture, epoch engine, validation, roadmap

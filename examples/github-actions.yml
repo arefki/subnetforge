@@ -1,0 +1,22 @@
+# Copy this job into .github/workflows/subnetforge.yml in a subnet repo.
+# It installs SubnetForge from GitHub because the package is not on PyPI yet.
+name: subnetforge
+
+on: [push, pull_request]
+
+jobs:
+  incentive-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install SubnetForge
+        run: pip install "git+https://github.com/arefki/subnetforge.git"
+      - name: Honest control must pass
+        run: subnetforge run --scenario honest-baseline --epochs 50 --seed 7 --fail-on-anomaly
+      - name: Save the cabal comparison
+        run: >-
+          subnetforge run --scenario colluding-cabal --epochs 50 --seed 7
+          --compare --out subnetforge-cabal.json --md subnetforge-cabal.md
