@@ -87,6 +87,18 @@ class TestM3Cli(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("GATE PASSED", out)
 
+    def test_invalid_gate_threshold_rejected_before_run_or_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_path = Path(tmp) / "report.json"
+            code, out, err = self._cli([
+                "run", "--epochs", "1", "--min-trust", "2",
+                "--out", str(out_path),
+            ])
+            self.assertEqual(code, 2)
+            self.assertEqual(out, "")
+            self.assertIn("min_trust must be within [0, 1]", err)
+            self.assertFalse(out_path.exists())
+
     def test_invalid_epochs_and_output_path_exit_2_without_traceback(self):
         code, _, err = self._cli(["demo", "--epochs", "0"])
         self.assertEqual(code, 2)

@@ -98,13 +98,12 @@ def to_markdown(result: RunResult, comparison: dict | None = None) -> str:
     return "\n".join(lines)
 
 
-def gate(
-    result: RunResult,
+def validate_gate_thresholds(
     max_cabal_capture_ratio: float = 1.5,
     min_trust: float = 0.5,
     min_quality_corr: float = 0.5,
-) -> tuple[bool, list[str]]:
-    """Pass/fail gate for CI. Returns (passed, violations)."""
+) -> None:
+    """Reject non-finite or out-of-range gate thresholds."""
     thresholds = {
         "max_cabal_capture_ratio": max_cabal_capture_ratio,
         "min_trust": min_trust,
@@ -119,6 +118,17 @@ def gate(
         raise ValueError("min_trust must be within [0, 1]")
     if not -1.0 <= min_quality_corr <= 1.0:
         raise ValueError("min_quality_corr must be within [-1, 1]")
+
+
+def gate(
+    result: RunResult,
+    max_cabal_capture_ratio: float = 1.5,
+    min_trust: float = 0.5,
+    min_quality_corr: float = 0.5,
+) -> tuple[bool, list[str]]:
+    """Pass/fail gate for CI. Returns (passed, violations)."""
+    validate_gate_thresholds(
+        max_cabal_capture_ratio, min_trust, min_quality_corr)
     violations: list[str] = []
     s = result.summary
     stake = s["cabal_stake_share"]

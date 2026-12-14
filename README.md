@@ -66,7 +66,7 @@ Stdlib `unittest`, no pytest needed:
 
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
-# 70 tests, all green (14 Dec 2026)
+# 71 tests, all green (15 Dec 2026)
 ```
 
 Golden tests hand-derive expected numbers from the documented pipeline

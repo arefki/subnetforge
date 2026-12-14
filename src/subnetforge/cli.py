@@ -16,7 +16,7 @@ import argparse
 import math
 import sys
 
-from .report import gate, to_json, to_markdown
+from .report import gate, to_json, to_markdown, validate_gate_thresholds
 from .runner import RunConfig, compare, run
 from .scenarios import list_scenarios
 from .yuma import Hyperparams
@@ -110,6 +110,9 @@ def _do_run(args: argparse.Namespace) -> int:
         registration_burn=args.registration_burn,
     )
     try:
+        validate_gate_thresholds(
+            args.max_cabal_capture_ratio, args.min_trust,
+            args.min_quality_corr)
         params = _parse_params(args.param)
     except ValueError as e:
         print(f"error: {e}", file=sys.stderr)
